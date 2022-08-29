@@ -1518,6 +1518,8 @@ int main (int argv, char **argc) {
 	for (j=0;j<Nbintot;j++) free(mbin[j]);
 	free(mbin);
 
+	tscale = sqrt(rvir*rvir*rvir/(G*Mtotal)); 	// to be consistent with old M
+	double vscale_nbody = rvir / tscale;
 	//SAVING COMPONENTS
 	if (outputfor == 0 || outputfor == 2) {
 		FILE *sinmocca;
@@ -1530,8 +1532,8 @@ int main (int argv, char **argc) {
 			if (i == 0){
 				Nsub = 0;
 				Nbinsub = 0;
-				fprintf(sinmocca,"%f %f %f %f %f\n",sx,sv,rvir,Rhtot,rtide/rvir);
-				fprintf(binmocca,"%f %f %f %f %f\n",sx,sv,rvir,Rhtot,rtide/rvir);
+				fprintf(sinmocca,"%f %f %f %f %f %f %f %f\n",sx,sv,rvir,Rhtot,rtide/rvir,tscale,vscale_nbody,Mtotal);
+				fprintf(binmocca,"%f %f %f %f %f %f %f %f\n",sx,sv,rvir,Rhtot,rtide/rvir,tscale,vscale_nbody,Mtotal);
 			} else {
 				Nsub += N[i-1];
 				Nbinsub += nbin[i-1];
@@ -1559,7 +1561,7 @@ int main (int argv, char **argc) {
 		TABLE = fopen(tablefile,"w");
 //		fprintf(TABLE,"#Mass\tx\t\t\ty\t\t\tz\t\t\tvx\t\tvy\t\tvz\t\tepoch\t\tZ\t\tNpop\n");
 
-		tscale = sqrt(rvir*rvir*rvir/(G*Mtotal)); 	// to be consistent with old M
+		
 		printf("N-body units in physical units: tscale = %f [Myr], rvir = %f [pc], Mtotal = %f [Mo]", tscale, rvir, Mtotal);
 
 		for (i=0;i<numberofpop;i++){ 
