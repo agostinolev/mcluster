@@ -9,7 +9,8 @@
       integer potential_energy, tf, mclusteron, seedmc,numpop,
      &         outputf, check_en, BSE
 
-      REAL(KIND=8) qvir, rbar, zini,rh_mcl
+      REAL(KIND=8) qvir, rbar, zini,rh_mcl, galactocentric_radius,
+     &        cluster_velocity
       REAL(KIND=8), dimension(1:10) :: fracb, w0, conc_pop, Seg,
      &       equalmass, mlow, mup, alpha_L3,
      &       beta_L3, mu_L3, amin, amax, epoch_pop,
@@ -34,5 +35,7 @@
       common /mclusteri/ potential_energy, tf, mclusteron, seedmc,
      &       outputf, check_en, BSE
 
-      common /mclusterd/ qvir, rbar, rh_mcl
-      common /mclusterchar/ alphaimfchar, mlimimfchar
+      common /mclusterd/ qvir, rbar, rh_mcl, galactocentric_radius,
+     &        cluster_velocity
+      common /mlimimfchar/ mlimimfchar
+      common /alphaimfchar/ alphaimfchar 

@@ -206,6 +206,14 @@
       key = "Mcluster:rbar"
       call config_getdouble(rbar, 35.8d0, key, conf);
 
+      key = "Mcluster:galactocentric_radius"
+      call config_getdouble(galactocentric_radius,
+     &    1.0d3, key, conf);
+
+      key = "Mcluster:cluster_velocity"
+      call config_getdouble(cluster_velocity,
+     &    220.0d0, key, conf);
+
       key = "Mcluster:rh_mcl"
       call config_getdouble(rh_mcl, 1.0d0, key, conf);
        if (numpop.eq.1.AND.rh_mcl.lt.0.0d0) then

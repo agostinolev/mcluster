@@ -170,13 +170,18 @@ extern struct
 
 extern struct
 {
-   char alphaimfchar[10000],\
-	  mlimimfchar[10000];
+   char mlimimfchar[10000];
+} mlimimfchar_;
 
-} mclusterchar_;
 extern struct
 {
-   double qvir, rbar, rh_mcl;
+   char alphaimfchar[10000];
+} alphaimfchar_;
+extern struct
+{
+   double qvir, rbar, rh_mcl,\
+          galactocentric_radius,\
+          cluster_velocity;
 } mclusterd_; 
 
 int evolve_stars(int N, double **star, double M, double epoch, double Z, int N2, int nbin);

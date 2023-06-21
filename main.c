@@ -118,6 +118,8 @@ int main (int argv, char **argc) {
 	double rbar = mclusterd_.rbar;		//Tidal radius for point mass tidal field 
 	double rh_mcl = mclusterd_.rh_mcl;	//Half mass radius radius for the whole system
 	double rh_1pop = 0.0; 	//Half mass radius radius for the first population in Nbody units
+	double galactocentric_radius = mclusterd_.galactocentric_radius;
+	double cluster_velocity = mclusterd_.cluster_velocity; 
 
 	//Mass function parameters
 	int p;
@@ -126,7 +128,7 @@ int main (int argv, char **argc) {
 	for (p=0;p<10;p++){
 		alpha[p] = (double *)calloc(MAX_AN,sizeof(double));
 	}
-	multiplearraytodouble(mclusterchar_.alphaimfchar, alpha);
+	multiplearraytodouble(alphaimfchar_.alphaimfchar, alpha);
 
 	double **mlim;
 	mlim = (double **)calloc(10, sizeof(double *));
@@ -138,7 +140,8 @@ int main (int argv, char **argc) {
 		}
 //		memset(mlim[p], 0, MAX_MN*sizeof(double));
 	}
-	multiplearraytodouble(mclusterchar_.mlimimfchar, mlim);
+	multiplearraytodouble(mlimimfchar_.mlimimfchar, mlim);
+
 
 	int weidner[10] = {0, 0};				//Usage of Weidner & Kroupa (2006) relation for most massive star; =0 off, =1 on
 
@@ -492,7 +495,7 @@ int main (int argv, char **argc) {
 	for(j=0;j<numberofpop;j++) printf("\n Mass %i generation: \t%.3f\n", j+1, M[j]);
 	printf("\n Total mass %.3f\n",Mtotal);
 
-	if(rbar < 0.0){
+	if((rbar < 0.0) && tf == 1) {
 		double galactocentric_distance = abs(rbar);
 		printf("\n Tidal radius determined from the galactocentric distance\n");
 		printf("  Input galactocentric distance: %.2f kpc\n",galactocentric_distance);
@@ -517,7 +520,15 @@ int main (int argv, char **argc) {
 	//evaluate approximate tidal radius assuming circular orbit
 	if (tf == 1) {
 		printf(" Point mass tidal potential\n");
-//		rtide = rbar;	
+	} else if (tf == 2) {
+		printf(" Allen & Santillan potential\n");
+		//in the case of Allen & Santillan potential, assume kappa = 1.4omega (eq. 9 in Kuepper et al. 2010)
+		omega = cluster_velocity/galactocentric_radius;
+		rtide = pow(G*Mtotal/(2.0*omega*omega),1.0/3.0);
+	} else if (tf == 3) {
+		printf(" Sverre's Nbody6 standard tidal field\n");
+		//in case of Sverre's Nbody6 standard tidal field
+		rtide = pow(1.0*Mtotal/(3.0*M1pointmass),1.0/3.0)*8000.0;
 	} //else if (!tf) {
 //		rtide = 1.0E6;
 //	}
@@ -701,7 +712,7 @@ int main (int argv, char **argc) {
 		} else if (profile[i] == 1) {
 			printf(" Generating Plummer model with parameters: N = %i\t D = %.2f\n", N[i], D[i]);
 			rvir = determine_rvir(rh_mcl, Mtotal, M[0], tf, rtide,cc);
-			generate_plummer(N[i], star, rtide, rvir, D[i], symmetry, Qtot, Nsub, rho_dens[i], cc, M[i], Mtotal);
+			generate_plummer(N[i], star, rtide, rvir, D[i], symmetry, Qtot, Nsub, rho_dens_single_pop, cc, M[i], Mtotal);
 		}
 		//Apply Baumgardt et al. (2008) mass segregation
 		if (!(profile[i] == 3) && (S[i])) {
@@ -5810,7 +5821,7 @@ int arraytodouble(char str[], double *array){
 
 	while (pt != NULL) {
 		array[i] = atof(pt);
-		pt = strtok (NULL, ", ");
+		pt = strtok(NULL, ", ");
 		i++;
 	}
 	return 0;

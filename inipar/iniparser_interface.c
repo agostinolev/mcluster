@@ -68,7 +68,7 @@ void config_validate_(const char conf[10000]) {
 	int i, k, m, secCount, keysCount, found;
 	char* secName;
 	char** keys;
-	const int expectedCount = 33;
+	const int expectedCount = 35;
 	char* expected[expectedCount];
 
 	if (dict == NULL)
@@ -98,15 +98,17 @@ void config_validate_(const char conf[10000]) {
 	expected[21] = "mcluster:amax";
 	expected[22] = "mcluster:tf";
 	expected[23] = "mcluster:rbar";
-	expected[24] = "mcluster:rh_mcl";
-	expected[25] = "mcluster:conc_pop";
-	expected[26] = "mcluster:potential_energy";
-	expected[27] = "mcluster:epoch";
-	expected[28] = "mcluster:zini";
-	expected[29] = "mcluster:seedmc";
-	expected[30] = "mcluster:outputf";
-	expected[31] = "mcluster:check_en";
-	expected[32] = "mcluster:BSE";
+	expected[24] = "mcluster:galactocentric_radius";
+	expected[25] = "mcluster:cluster_velocity";
+	expected[26] = "mcluster:rh_mcl";
+	expected[27] = "mcluster:conc_pop";
+	expected[28] = "mcluster:potential_energy";
+	expected[29] = "mcluster:epoch";
+	expected[30] = "mcluster:zini";
+	expected[31] = "mcluster:seedmc";
+	expected[32] = "mcluster:outputf";
+	expected[33] = "mcluster:check_en";
+	expected[34] = "mcluster:BSE";
 
 	secCount = iniparser_getnsec(dict);
 	for (i = 0; i < secCount; ++i) {

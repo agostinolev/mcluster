@@ -3,5 +3,8 @@ BSE/*.o
 *~
 *_nbody*.dat
 dat*.10
-mcluster*
+mcluster
 document/
+meeting_mirek/
+*.tar.gz
+*.odt
