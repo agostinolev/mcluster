@@ -24,15 +24,15 @@ void config_getint_(int* value, int *defaultValue, char key[100], const char con
 	}
 }
 
-void config_getstr_(char value[500], char defaultValue[500], char key[1000], const char conf[1000]) {
+void config_getstr_(char value[10000], char defaultValue[10000], char key[100], const char conf[1000]) {
 	dictionary * dict = iniparser_load(conf);
 	if (dict == NULL) {
-		strncpy(value, defaultValue, 500);
+		strncpy(value, defaultValue, 10000);
 	} else {
 		char * str;
 		str = iniparser_getstring(dict, key, "NOT VALID KEY");
-   		if (str=="NOT VALID KEY") strncpy(value, defaultValue, 500);
-		else strncpy(value, str, 500);
+   		if (str=="NOT VALID KEY") strncpy(value, defaultValue, 10000);
+		else strncpy(value, str, 10000);
 		iniparser_freedict(dict);
 	}
 }
@@ -68,7 +68,7 @@ void config_validate_(const char conf[10000]) {
 	int i, k, m, secCount, keysCount, found;
 	char* secName;
 	char** keys;
-	const int expectedCount = 35;
+	const int expectedCount = 39;
 	char* expected[expectedCount];
 
 	if (dict == NULL)
@@ -81,6 +81,7 @@ void config_validate_(const char conf[10000]) {
 	expected[4] = "mcluster:w0";
 	expected[5] = "mcluster:S";
 	expected[6] = "mcluster:fractal";
+	expected[38] = "mcluster:qvir_pop";
 	expected[7] = "mcluster:qvir";
 	expected[8] = "mcluster:mfunc";
 	expected[9] = "mcluster:single_mass";
@@ -102,6 +103,9 @@ void config_validate_(const char conf[10000]) {
 	expected[25] = "mcluster:cluster_velocity";
 	expected[26] = "mcluster:rh_mcl";
 	expected[27] = "mcluster:conc_pop";
+	expected[35] = "mcluster:scaling_1pop_only";
+	expected[36] = "mcluster:delta_formation_pop2";
+	expected[37] = "mcluster:mass_range_delta_formation_pop2";
 	expected[28] = "mcluster:potential_energy";
 	expected[29] = "mcluster:epoch";
 	expected[30] = "mcluster:zini";

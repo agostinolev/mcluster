@@ -133,8 +133,15 @@
       endif
       end do
 
+      key = "Mcluster:qvir_pop"
+      ! TODO a problem for the case of two POP. The second one
+      ! if non specified gets 0.0
+      call config_getstr(qvirpopchar, "0.5", key, conf);
+      call char_to_arraydouble(qvirpopchar, qvir_pop);
+
       key = "Mcluster:qvir"
       call config_getdouble(qvir, 0.5d0, key, conf);
+      qvir_mcluster = qvir
 
       key = "Mcluster:mfunc"
       call config_getstr(imfgchar, "1.0", key, conf);
@@ -226,6 +233,26 @@
       key = "Mcluster:conc_pop"
       call config_getstr(conc_popchar, "0.5", key, conf);
       call char_to_arraydouble(conc_popchar, conc_pop);
+
+      key = "Mcluster:scaling_1pop_only"
+      call config_getint(scaling_1pop_only, 0, key, conf);
+       if (scaling_1pop_only.eq.1.AND.rh_mcl.gt.0.0d0) then
+      write(*,*)"ERROR Mcluster:rh_mcl",
+     &   " is wrong. It should be smaller",
+     &   " then 0.0 if scaling_1pop_only is 1"
+         stop
+      endif
+
+      key = "Mcluster:delta_formation_pop2"
+      call config_getdouble(delta_formation_pop2,
+     &      0.d0, key, conf);
+
+      key = "Mcluster:mass_range_delta_formation_pop2"
+      call config_getstr(mass_range_delta_formation_pop2char,
+     &    "0.08, 0.5, 4.0, 100.0, 0.0, 0.0", key, conf);
+      call char_to_arraydouble(mass_range_delta_formation_pop2char,
+     &     mass_range_delta_formation_pop2);
+
 
       key = "Mcluster:potential_energy"
       call config_getint(potential_energy, 1, key, conf);

@@ -82,7 +82,7 @@ int main (int argv, char **argc) {
 	int i;
    	int N[10], profile[10], mfunc[10], pairing[10], adis[10], OBperiods[10], eigen[10];
 	double fbin[10], conc_pop[10], W0[10], S[10], D[10], a[10], Rmax[10], single_mass[10], mlow[10], mup[10], alpha_L3[10], beta_L3[10], mu_L3[10], msort[10], amin[10], amax[10], epoch[10], Z[10];
-	double fbin_reference[10];
+	double fbin_reference[10], mass_range_delta_formation_pop2[10], Q_population[10];
 	for (i=0;i<10;i++) {
 		N[i] = mclusterarri_.npop[i];
 		profile[i] = mclusterarri_.initmodel[i];
@@ -108,10 +108,11 @@ int main (int argv, char **argc) {
 		amax[i] = (mclusterarrd_.amax[i]); //input in rsun, the code need in pc
 		epoch[i] = mclusterarrd_.epoch_pop[i];
 		Z[i] = mclusterarrd_.zini_pop[i];
+		Q_population[i] =  mclusterarrd_.qvir_pop[i];//Initial virial ratio; =0.5 virial equilibrium, <0.5 collapsing, >0.5 expanding
+		mass_range_delta_formation_pop2[i] = mclusterarrd_.mass_range_delta_formation_pop2[i];
 	}
 
 	double Mcl = 0.0;			//Total mass of the cluster, only used when N is set to 0, necessary for usage of maximum stellar mass relation of Weidner & Kroupa (2006)
-	double Qtot = mclusterd_.qvir;		//Initial virial ratio; =0.5 virial equilibrium, <0.5 collapsing, >0.5 expanding
 
 	double tcrit = 100.0;			//Simulation time [N-body units (Myr in Nbody6 custom)]
 	int tf = mclusteri_.tf;			//Tidal field: =0 no tidal field, =1 point-mass galaxy
@@ -119,7 +120,9 @@ int main (int argv, char **argc) {
 	double rh_mcl = mclusterd_.rh_mcl;	//Half mass radius radius for the whole system
 	double rh_1pop = 0.0; 	//Half mass radius radius for the first population in Nbody units
 	double galactocentric_radius = mclusterd_.galactocentric_radius;
-	double cluster_velocity = mclusterd_.cluster_velocity; 
+	double cluster_velocity = mclusterd_.cluster_velocity;
+	double delta_formation_pop2 = mclusterd_.delta_formation_pop2;
+	double Qtot = mclusterd_.qvir_mcluster;//Initial virial ratio for the whole system; =0.5 virial equilibrium, <0.5 collapsing, >0.5 expanding
 
 	//Mass function parameters
 	int p;
@@ -128,7 +131,7 @@ int main (int argv, char **argc) {
 	for (p=0;p<10;p++){
 		alpha[p] = (double *)calloc(MAX_AN,sizeof(double));
 	}
-	multiplearraytodouble(alphaimfchar_.alphaimfchar, alpha);
+	multiplearraytodouble(mclusterchar_.alphaimfchar, alpha);
 
 	double **mlim;
 	mlim = (double **)calloc(10, sizeof(double *));
@@ -140,7 +143,7 @@ int main (int argv, char **argc) {
 		}
 //		memset(mlim[p], 0, MAX_MN*sizeof(double));
 	}
-	multiplearraytodouble(mlimimfchar_.mlimimfchar, mlim);
+	multiplearraytodouble(mclusterchar_.mlimimfchar, mlim);
 
 
 	int weidner[10] = {0, 0};				//Usage of Weidner & Kroupa (2006) relation for most massive star; =0 off, =1 on
@@ -172,6 +175,7 @@ int main (int argv, char **argc) {
 	int units = 0;				    //Units of McLuster output; 0= Nbody-Units, 1= astrophysical units
 	int pot_energy_MOCCA = mclusteri_.potential_energy;
 	int outputfor = mclusteri_.outputf;
+	int scaling_1pop_only = mclusteri_.scaling_1pop_only;
 
 	//McLuster internal parameters
 	int symmetry = 1;				//Force spherical symmetry for fractal clusters; =0 off, =1 on (recommended)
@@ -276,7 +280,7 @@ int main (int argv, char **argc) {
 	}
 
 	if (!areArrayEqual(fbin,fbin_reference)){
-		printf(" INFO Determining number of stars for each population from the reference binary fraction\n");
+		printf("\nDetermining number of stars for each population from the reference binary fraction\n");
 		determine_new_number_of_stars_from_reference_model(N,fbin,fbin_reference,mfunc,mlow,mup,numberofpop);
 	}
 
@@ -491,7 +495,6 @@ int main (int argv, char **argc) {
 			}
 		}
 	}
-
 	for(j=0;j<numberofpop;j++) printf("\n Mass %i generation: \t%.3f\n", j+1, M[j]);
 	printf("\n Total mass %.3f\n",Mtotal);
 
@@ -712,7 +715,7 @@ int main (int argv, char **argc) {
 		} else if (profile[i] == 1) {
 			printf(" Generating Plummer model with parameters: N = %i\t D = %.2f\n", N[i], D[i]);
 			rvir = determine_rvir(rh_mcl, Mtotal, M[0], tf, rtide,cc);
-			generate_plummer(N[i], star, rtide, rvir, D[i], symmetry, Qtot, Nsub, rho_dens_single_pop, cc, M[i], Mtotal);
+			generate_plummer(N[i], star, rtide, rvir, D[i], symmetry, Q_population[i], Nsub, rho_dens_single_pop, cc, M[i], Mtotal);
 		}
 		//Apply Baumgardt et al. (2008) mass segregation
 		if (!(profile[i] == 3) && (S[i])) {
@@ -872,7 +875,7 @@ int main (int argv, char **argc) {
 				amax[i] *= -2.5*abs(rh_mcl)/Ntot;
 			}
 
-			get_binaries(nbin[i], mbin, Mtotal, pairing[i], N[i], adis[i], amin[i], amax[i], abs(rh_mcl), Ntot, eigen[i], BSE, epoch[i], Z[i], remnant, OBperiods[i], msort[i], Nsub, Nbinsub,eccbinaries, abinaries);
+			get_binaries(nbin[i], mbin, Mtotal, pairing[i], N[i], adis[i], amin[i], amax[i], fabs(rh_mcl), Ntot, eigen[i], BSE, epoch[i], Z[i], remnant, OBperiods[i], msort[i], Nsub, Nbinsub,eccbinaries, abinaries);
 			
 			if (eigen[i] || (BSE && epoch[i])) {
 				N[i] += nbin[i];
@@ -942,25 +945,50 @@ int main (int argv, char **argc) {
 	double massafter=0.0;
 	for (j=0;j<Ntot;j++) massafter += star[j][0];
 	if(Mtotal != massafter){
-		printf("Mass changed due to eigenevolution and/or stellar evolution from M = %.2f to M = %.2f\n",Mtotal,massafter);
+		printf(" INFO Mass changed due to eigenevolution and/or stellar evolution from M = %.2f to M = %.2f\n",Mtotal,massafter);
 	}
-	//	Change mass after eigenevolution and/or stellar evolution
+//	Change mass after eigenevolution and/or stellar evolution
 	Mtotal = massafter;
 
 	if (rh_mcl < 0.0){
 		double massafter_first_population=0.0;
 		for (j=0;j<N[0];j++) massafter_first_population += star[j][0];
 		if(M[0] != massafter_first_population){
-			printf("First population mass changed due to eigenevolution and/or stellar evolution from M = %.2f to M = %.2f\n",M[0],massafter_first_population);
+			printf(" INFO First population mass changed due to eigenevolution and/or stellar evolution from M = %.2f to M = %.2f\n",M[0],massafter_first_population);
 		}
 		M[0] = massafter_first_population;
 	}
+	if (scaling_1pop_only == 1){ // used later on to determine the rvir for the second population
+		double massafter_second_population=0.0;
+		for (j=N[0]+nbin[0];j<N[0]+nbin[0]+N[1]+nbin[1];j++) massafter_second_population += star[j][0];
+		if(M[1] != massafter_second_population){
+			printf(" INFO Second population mass changed due to eigenevolution and/or stellar evolution from M = %.2f to M = %.2f\n",M[1],massafter_second_population);
+		}
+		M[1] = massafter_second_population;
+	}
+
+	/*******************
+	 * JEANS EQUATION * 
+	 ******************/
 
 //copy star_array to re-order it according to radial distance
 // star_temp array will be used for jeans equation solution and for spherical simmetry scaling in N-body units
+
+// if scaling_1pop_only == 1, use only the first population to scaling in N-body units - also, no Jeans equation solution 
+// (for clusters with one pop only, Ntot=N[0] and Mtotal = M[0], hence no difference)
+	int Nscaling;
+	double Mscaling;
+	if (scaling_1pop_only == 1){
+		Nscaling = N[0];
+		Mscaling = M[0];
+	} else {
+		Nscaling = Ntot;
+		Mscaling = Mtotal;
+	}
+
 	double **star_temp;
-	star_temp = (double **)calloc(Ntot, sizeof(double *));
-	for (j=0;j<Ntot;j++){
+	star_temp = (double **)calloc(Nscaling, sizeof(double *));
+	for (j=0;j<Nscaling;j++){
 		star_temp[j] = (double *)calloc(11, sizeof(double));
 		if (star_temp[j] == NULL) {
 			printf("\nMemory allocation failed!\n");
@@ -969,9 +997,9 @@ int main (int argv, char **argc) {
 	}
 
 	int j_star = 0;
-	for (j=0;j<Ntot;j++) {
+	for (j=0;j<Nscaling;j++) {
 		if(star[j][0] != 0.0){
-			star_temp[j_star][0] = star[j][0]/Mtotal;
+			star_temp[j_star][0] = star[j][0]/Mscaling;
 			star_temp[j_star][1] = star[j][1];
 			star_temp[j_star][2] = star[j][2];
 			star_temp[j_star][3] = star[j][3];
@@ -987,15 +1015,55 @@ int main (int argv, char **argc) {
 	}
 	radial_distance_order(star_temp,j_star);
 
-	/*******************
-	 * JEANS EQUATION * 
-	 ******************/
-//CALL JEANS EQUATION TO OBTAIN STARS' VELOCITIES (ONLY FOR MSP)
+	if(numberofpop>1 && scaling_1pop_only == 1){
+		// if scaling_1pop_only == 1, no Jeans equation solution 
+		printf(" INFO Multiple stellar population detected: SKIPPING solving Jeans equation\n");
+		for (i=0;i<numberofpop;i++){
+			printf(" INFO Determing virial scaling for population number %i\n", i+1);
+			if (i == 0){
+				Nsub = 0;
+			} else {
+				Nsub += N[i-1]+nbin[i-1];
+			}
+			scale_populations_to_virial_ratio(N[i]+nbin[i], star, Nsub, Q_population[i], M[i], pot_energy_MOCCA);
+		}
+	}
 
-	if(numberofpop>1){
-		printf("\n Multiple stellar population detected: solving Jeans equation\n");
+	//CALL JEANS EQUATION TO OBTAIN STARS' VELOCITIES (ONLY FOR MSP)
+	if(numberofpop>1 && scaling_1pop_only == 0){
+ 		printf(" INFO Multiple stellar population detected: solving Jeans equation\n");
+
+		double **star_temp;
+		star_temp = (double **)calloc(Ntot, sizeof(double *));
+		for (j=0;j<Ntot;j++){
+			star_temp[j] = (double *)calloc(11, sizeof(double));
+			if (star_temp[j] == NULL) {
+				printf("\nMemory allocation failed!\n");
+				return 0;
+			}
+		}
+
+		int j_star = 0;
+		for (j=0;j<Ntot;j++) {
+			if(star[j][0] != 0.0){
+				star_temp[j_star][0] = star[j][0]/Mtotal;
+				star_temp[j_star][1] = star[j][1];
+				star_temp[j_star][2] = star[j][2];
+				star_temp[j_star][3] = star[j][3];
+				star_temp[j_star][4] = 0.0;
+				star_temp[j_star][5] = 0.0;
+				star_temp[j_star][6] = 0.0;
+				star_temp[j_star][7] = 0.0; //radius
+				star_temp[j_star][8] = 0.0; //u(i)
+				star_temp[j_star][9] = 0.0; //cumulative mass
+				star_temp[j_star][10] = j; //star index
+				j_star = j_star + 1;
+			}
+		}
+		radial_distance_order(star_temp,j_star);
+
 		int density_calc = 0;
-		for (i=0;i<numberofpop;i++){ 
+		for (i=0;i<numberofpop;i++){
 		 	if(profile[i] > 2 || profile[i] == 0) density_calc = 1;
 		}
 
@@ -1103,6 +1171,28 @@ int main (int argv, char **argc) {
 		system("rm inputJE.txt outputJE.txt");
 	}
 
+
+	/*******************
+	 * VIRIAL SCALING * 
+	 ******************/
+	printf("-----VIRIAL SCALING-----      \n");
+	
+	if (scaling_1pop_only == 1){
+		for (i=0;i<numberofpop;i++){
+			printf("\nDeterming virial scaling for population number %i\n", i+1);
+			if (i == 0){
+				Nsub = 0;
+			} else {
+				Nsub += N[i-1]+nbin[i-1];
+			} 
+			scale_populations_to_virial_ratio(N[i], star, Nsub, Q_population[i], M[i], pot_energy_MOCCA);
+		}
+	} else{
+		printf("\nDetermining scaling only for the whole cluster.\n");
+		scale_populations_to_virial_ratio(Ntot, star, 0, Qtot, Mtotal, pot_energy_MOCCA);
+	}
+	double sx=1.0, sv=1.0;
+
 	//CoM correction
 	printf("\nApplying centre-of-mass correction.\n");
 	for (j=0; j<7; j++) cmr[j] = 0.0;
@@ -1113,6 +1203,7 @@ int main (int argv, char **argc) {
 		}
 	}
 
+	// this has to be applied for both populations, also when scaling_1pop_only is set to 1
 	for (j=0; j<Ntot; j++) {
 		for (k=1;k<7;k++){
 			star[j][k] -= cmr[k];
@@ -1120,11 +1211,11 @@ int main (int argv, char **argc) {
 	}
 
 
-//re-assigne star_temp positions and velocities with centre-of-mass corrections
+	//re-assigne star_temp positions and velocities with centre-of-mass corrections
 	j_star = 0;
-	for (j=0;j<Ntot;j++) {
+	for (j=0;j<Nscaling;j++) {
 		if(star[j][0] != 0.0){
-			star_temp[j_star][0] = star[j][0]/Mtotal;
+			star_temp[j_star][0] = star[j][0]/Mscaling;
 			star_temp[j_star][1] = star[j][1];
 			star_temp[j_star][2] = star[j][2];
 			star_temp[j_star][3] = star[j][3];
@@ -1148,6 +1239,9 @@ int main (int argv, char **argc) {
 	if (!units) {
 		printf("\nScaling in Nbody units.\n");
 	}
+	if (scaling_1pop_only == 1){
+		printf("\nDetermining scaling only for first population.\n");	
+	}
 
 //		if (!(code == 3 && units)) {
 //	if (extmass) extmass /= Mtot;
@@ -1155,172 +1249,55 @@ int main (int argv, char **argc) {
 //	if (extdecay) extdecay = 1.0/(extdecay/tscale);
 //	if (extstart) extstart = extstart/tscale;
 //		}
+	
 
 
-	double sx = 0.0;
-	double sv = 0.0;
-	if(!pot_energy_MOCCA){
-	//apply scaling to Nbody-units
-		printf("\nRe-scaling of orbits (dt ~ N^2!)\n");
-		double ke = 0.0;
-		double pe = 0.0;
-		double r2;
-#ifdef GPU
-		gpupot(Ntot,star,&pe);
-#ifndef NOOMP
-#pragma omp parallel shared(Ntot, star)  private(i)
-		{
-#pragma omp for reduction(+: ke) schedule(dynamic)
-#endif
-		  for (i=0;i<Ntot;i++) {
-		    ke += (star[i][0]/Mtotal)*(pow(star[i][4],2)+pow(star[i][5],2)+pow(star[i][6],2));
-		  }
-#ifndef NOOMP
+	printf("\nDetermine half-mass radius for the whole cluster\n");
+	// this part does not affect the calculation when scaling_1pop_only == 1, as Rhtot will be not used (rh_mcl has to be < 0)
+	double **star_temp_whole_cluster;
+	star_temp_whole_cluster = (double **)calloc(Ntot, sizeof(double *));
+	for (j=0;j<Ntot;j++){
+		star_temp_whole_cluster[j] = (double *)calloc(11, sizeof(double));
+		if (star_temp_whole_cluster[j] == NULL) {
+			printf("\nMemory allocation failed!\n");
+			return 0;
 		}
-#endif
-        //		printf("PE_GPU %lg ke %lg\n",pe,ke);
-#else
-#ifndef NOOMP	
-#pragma omp parallel shared(N, star)  private(i, j, r2)
-		{
-#pragma omp for reduction(+: pe, ke) schedule(dynamic)
-#endif
-		for (i=0;i<Ntot;i++) {
-			if (i) {
-				for (j=0;j<i-1;j++) {
-					r2 = (star[i][1]-star[j][1])*(star[i][1]-star[j][1]) + (star[i][2]-star[j][2])*(star[i][2]-star[j][2]) +(star[i][3]-star[j][3])*(star[i][3]-star[j][3]) ;
-					pe -=  (star[i][0]/Mtotal)*(star[j][0]/Mtotal)/sqrt(r2);
-				}
-			}
-			ke += (star[i][0]/Mtotal)*(pow(star[i][4],2)+pow(star[i][5],2)+pow(star[i][6],2));
-		}
-#ifndef NOOMP
-		}
-#endif
-        //		printf("PE_HOST %lg ke %lg\n",pe,ke);
-#endif
-		ke *= 0.5;
-		sx = 1.0/(4*(Qtot-1)*pe);
-		//rvir = 1.0/sx;
-		sv = sqrt(-Qtot/(4*(Qtot-1)*ke));
-		for (i=0;i<Ntot;i++) {
-			star[i][1] /= sx;
-			star[i][2] /= sx;
-			star[i][3] /= sx;
-			star[i][4] *= sv;
-			star[i][5] *= sv;
-			star[i][6] *= sv;
-		}
-		//printf ("\nrvir = %.5f\t rh = %.5f\t rtide = %.5f (pc)\n", rvir, Rhtot*rvir, rtide);
 	}
 
-	if (pot_energy_MOCCA){ 
-			printf("\nEnergy calculated supposing spherical symmetry\n");
-
-			double Mtot = 0.0;
-			for (j=0;j<j_star;j++){
-				Mtot = Mtot + star_temp[j][0];
-				star_temp[j][9] = Mtot;
-			}
-			//apply scaling to Nbody-units
-			double rx = 0.0;
-			double ux = 0.0;
-			double uy = 0.0;
-			rx = star_temp[j_star-1][7];
-			ux = -Mtot/rx;
-			star_temp[j_star-1][8] = ux;
-			for (j=j_star-2;j>-1;j--){
-				Mtot = Mtot - star_temp[j+1][0];
-				ux = -Mtot/star_temp[j][7];
-				uy = uy - star_temp[j+1][0]/rx;
-				rx = star_temp[j][7];
-				star_temp[j][8] = ux + uy;
-			}
-			double ke = 0.0;
-			double pe = 0.0;
-			for (j=0;j<j_star;j++) pe = pe - 0.5*star_temp[j][0]*star_temp[j][8]; //potential energy for spherical symmetry
-			pe *= -1.0;
-			for (j=0;j<Ntot;j++) {
-				ke += 0.5*(star[j][0]/Mtotal)*(pow(star[j][4],2)+pow(star[j][5],2)+pow(star[j][6],2)); //kinetic energy
-			}
-
-			printf("\nRe-scaling of orbits (dt ~ N!)\n");
-			sx = 1.0/(4*(Qtot-1)*pe);
-			sv = sqrt(-Qtot/(4*(Qtot-1)*ke));
-			for (j=0;j<Ntot;j++) {
-				star[j][1] /= sx;
-				star[j][2] /= sx;
-				star[j][3] /= sx;
-				star[j][4] *= sv;
-				star[j][5] *= sv;
-				star[j][6] *= sv;
-			}
-			// checking energy
-			Mtot = 0.0;
-			for (j=0;j<j_star;j++){
-				Mtot = Mtot + star_temp[j][0];
-				star_temp[j][9] = Mtot;
-			}
-			//apply scaling to Nbody-units
-			rx = 0.0;
-			ux = 0.0;
-			uy = 0.0;
-			rx = star_temp[j_star-1][7]/sx;
-			ux = -Mtot/rx;
-			star_temp[j_star-1][8] = ux;
-			for (j=j_star-2;j>-1;j--){
-				Mtot = Mtot - star_temp[j+1][0];
-				ux = -Mtot/(star_temp[j][7]/sx);
-				uy = uy - star_temp[j+1][0]/rx;
-				rx = star_temp[j][7]/sx;
-				star_temp[j][8] = ux + uy;
-			}
-			ke = 0.0;
-			pe = 0.0;
-			for (j=0;j<j_star;j++) pe = pe - 0.5*star_temp[j][0]*star_temp[j][8]; //potential energy for spherical symmetry
-			pe *= -1.0;
-			for (j=0;j<Ntot;j++) ke += 0.5*(star[j][0]/Mtotal)*(pow(star[j][4],2)+pow(star[j][5],2)+pow(star[j][6],2)); //kinetic energy
-			printf ("\n Check energies: pe = %.5f\t ke = %.5f\t q = %.5f \n", pe,ke,ke/pe);
-//			printf ("\nrvir = %.5f\t rh = %.5f\t rtide = %.5f (pc)\n", rvir, Rhtot*rvir, rtide);
-	}
-	printf("\nAfter re-scaling orbits, rescaling factors sx %f, sv %f\n",sx,sv);
-
-
-	printf("Determine half-mass radius for the whole cluster\n");
 	j_star = 0;
 	for (j=0;j<Ntot;j++) {
 		if(star[j][0] != 0.0){
-			star_temp[j_star][0] = star[j][0]/Mtotal;
-			star_temp[j_star][1] = star[j][1];
-			star_temp[j_star][2] = star[j][2];
-			star_temp[j_star][3] = star[j][3];
-			star_temp[j_star][4] = 0.0;
-			star_temp[j_star][5] = 0.0;
-			star_temp[j_star][6] = 0.0;
-			star_temp[j_star][7] = 0.0; //radius
-			star_temp[j_star][8] = 0.0; //u(i)
-			star_temp[j_star][9] = 0.0; //cumulative mass
-			star_temp[j_star][10] = j; //star index
+			star_temp_whole_cluster[j_star][0] = star[j][0]/Mtotal;
+			star_temp_whole_cluster[j_star][1] = star[j][1];
+			star_temp_whole_cluster[j_star][2] = star[j][2];
+			star_temp_whole_cluster[j_star][3] = star[j][3];
+			star_temp_whole_cluster[j_star][4] = 0.0;
+			star_temp_whole_cluster[j_star][5] = 0.0;
+			star_temp_whole_cluster[j_star][6] = 0.0;
+			star_temp_whole_cluster[j_star][7] = 0.0; //radius
+			star_temp_whole_cluster[j_star][8] = 0.0; //u(i)
+			star_temp_whole_cluster[j_star][9] = 0.0; //cumulative mass
+			star_temp_whole_cluster[j_star][10] = j; //star index
 			j_star = j_star + 1;
 		}
 	}
-	radial_distance_order(star_temp,j_star);
+	radial_distance_order(star_temp_whole_cluster,j_star);
 
 	double cummass=0.0,Rhtot;
 	for (j=0;j<j_star;j++) {
-		cummass += star_temp[j][0];
+		cummass += star_temp_whole_cluster[j][0];
 		if (cummass >= 0.5){
-			Rhtot = star_temp[j][7];
+			Rhtot = star_temp_whole_cluster[j][7];
 			break;
 		}
 	}
 	double last_star;
-	last_star = star_temp[j_star-1][7];
+	last_star = star_temp_whole_cluster[j_star-1][7];
 
 	for (j=0;j<Ntot;j++) {
-		free (star_temp[j]);
+		free (star_temp_whole_cluster[j]);
 	}
-	free(star_temp);
+	free(star_temp_whole_cluster);
 
 	if (rh_mcl < 0.0){ // determine half mass radius of first generation in Nbody units
 		printf("Determine half-mass radius for the first generation\n");
@@ -1391,14 +1368,83 @@ int main (int argv, char **argc) {
 				printf(" rvir =  %f Rh_1pop = %f rtide = %f (pc)\n",rvir,rh_1pop*rvir,last_star*rvir);
 			} else {
 				printf(" Tidally underfilling model\n");
-				rvir = abs(rh_mcl)/rh_1pop;
+				rvir = fabs(rh_mcl)/rh_1pop;
 				printf(" rvir = %f Rh_1pop = %f Rlast  = %f rtide = %f (pc)\n",rvir,rh_1pop*rvir,last_star*rvir,rtide);
 			}
 		} else {
-			rvir = abs(rh_mcl)/rh_1pop;
+			rvir = fabs(rh_mcl)/rh_1pop;
 			printf(" rvir = %f Rh_1pop = %f Rlast  = %f rtide = %f (pc)\n",rvir,rh_1pop*rvir,last_star*rvir,rtide);
 		}
+	}
 
+	if (scaling_1pop_only == 1){ //determine scaling factors for the first population only
+		double Rh2 = conc_pop[0] * rh_1pop*rvir; // Rh2 in pc
+		double rh_2pop;
+	
+		printf("\nDetermine half-mass radius for the second generation\n");
+		printf("\nHalf-mass radius for the second generation: %f\n", Rh2);
+		double **star_temp_2pop;
+		star_temp_2pop = (double **)calloc(N[1], sizeof(double *));
+		for (j=0;j<N[1];j++){
+			star_temp_2pop[j] = (double *)calloc(11, sizeof(double));
+			if (star_temp_2pop[j] == NULL) {
+				printf("\nMemory allocation failed!\n");
+				return 0;
+			}
+		}
+		j_star = 0;
+		for (j=N[0]+nbin[0];j<N[0]+nbin[0]+N[1]+nbin[1];j++) {
+			if(star[j][0] != 0.0){
+				star_temp_2pop[j_star][0] = star[j][0]/M[1];
+				star_temp_2pop[j_star][1] = star[j][1];
+				star_temp_2pop[j_star][2] = star[j][2];
+				star_temp_2pop[j_star][3] = star[j][3];
+				star_temp_2pop[j_star][4] = 0.0;
+				star_temp_2pop[j_star][5] = 0.0;
+				star_temp_2pop[j_star][6] = 0.0;
+				star_temp_2pop[j_star][7] = 0.0; //radius
+				star_temp_2pop[j_star][8] = 0.0; //u(i)
+				star_temp_2pop[j_star][9] = 0.0; //cumulative mass
+				star_temp_2pop[j_star][10] = j; //star index
+				j_star = j_star + 1;
+			}
+		}
+		radial_distance_order(star_temp_2pop,j_star);
+
+		double cummass=0.0;
+		for (j=0;j<j_star;j++) {
+			cummass += star_temp_2pop[j][0];
+			if (cummass >= 0.5){
+				rh_2pop = star_temp_2pop[j][7];
+				break;
+			}
+		}
+
+		for (j=0;j<N[1];j++) {
+			free (star_temp_2pop[j]);
+		}
+		free(star_temp_2pop);
+
+		double rvir2 = Rh2/rh_2pop;
+		double rvir1 = rvir;
+
+		double tscale1 = sqrt(rvir1*rvir1*rvir1/(G*M[0]));
+		double vscale1 = rvir1/tscale1;
+		
+		double tscale2 = sqrt(rvir2*rvir2*rvir2/(G*M[1]));
+		double vscale2 = rvir2/tscale2;
+
+		// scale second population velocities
+		for (j=N[0]+nbin[0];j<N[0]+nbin[0]+N[1]+nbin[1]; j++) {
+			for (k=4;k<7;k++)
+				star[j][k] *= vscale2/vscale1;
+		}
+
+		// scale second population positions
+		for (j=N[0]+nbin[0];j<N[0]+nbin[0]+N[1]+nbin[1]; j++) {
+			for (k=1;k<4;k++)
+				star[j][k] *= rvir2/rvir1;
+		}
 	}
 
 
@@ -1529,8 +1575,30 @@ int main (int argv, char **argc) {
 	for (j=0;j<Nbintot;j++) free(mbin[j]);
 	free(mbin);
 
-	tscale = sqrt(rvir*rvir*rvir/(G*Mtotal)); 	// to be consistent with old M
+	tscale = sqrt(rvir*rvir*rvir/(G*Mscaling)); 	// to be consistent with old M
 	double vscale_nbody = rvir / tscale;
+
+	double *star_epoches;
+	star_epoches = (double *)calloc(Ntot, sizeof(double));
+
+	for (i=0;i<numberofpop;i++){ 
+		if (i == 0){
+			Nsub = 0;
+			Nbinsub = 0;
+		} else {
+			Nsub += N[i-1];
+			Nbinsub += nbin[i-1];
+		}
+		for (j=0;j<N[i];j++){
+			star_epoches[j+Nsub] = epoch[i];
+		}
+	}
+
+	if (delta_formation_pop2 > 0.0 && numberofpop > 1)	{
+		printf("Recalculatin epoches for second population according to the stars' masses\n");
+		update_epoch_according_to_delta_formation(star,star_epoches,N[0],N[1],nbin[1],mass_range_delta_formation_pop2,delta_formation_pop2,epoch[1]);
+	}
+
 	//SAVING COMPONENTS
 	if (outputfor == 0 || outputfor == 2) {
 		FILE *sinmocca;
@@ -1667,11 +1735,10 @@ int main (int argv, char **argc) {
 #ifndef NOOMP
 		}
 #endif
-
 //		if (units) epot *= G;
 		ekin *= 0.5;
 		sigma = sqrt(sigma/Ntot);
-//		tscale = sqrt(rvir*rvir*rvir/(G*Mtotal));
+		tscale = sqrt(rvir*rvir*rvir/(G*Mtotal));
 	
 		printf("\nEkin = %g\t Epot = %g\t Etot = %g \t kT = %g", ekin, epot, ekin+epot, ekin/(Ntot-Nbintot));
 		printf("\nVel.Disp. = %g\tCross.Time = %g \n", sigma, 2.0/sigma);
@@ -2703,6 +2770,8 @@ int generate_king(int N, double W0, double **star, double *rvir, double *rh, dou
 	double vmax, speed, fstar, ustar, vstar, wstar, mstar;
 	double ri;
 	
+	int radiusTooBig = 0;
+
 	double **coord;
 	coord = (double **)calloc(N, sizeof(double *));
 	for (j=0;j<N;j++){
@@ -2874,25 +2943,23 @@ int generate_king(int N, double W0, double **star, double *rvir, double *rh, dou
 			 * CHOOSE SPEED *
 			 ****************/
 						
-			if (r < *rking) {
-				if (r < sqrt(yking[0][0])) {
-					w1 = x[0];
-					w = W0 - (r2/yking[0][0])*(W0 - w1);
-				} else {
-					j = 0;
-					do {
-						j++;
-					} while (r > sqrt(yking[j][0]));
-					wj1 = x[j-1];
-					wj = x[j];
-					w = wj1 + (r2-yking[j-1][0])*(wj-wj1)/(yking[j][0]-yking[j-1][0]);
-				}
-			} else {
-				printf("radius too big\n");
-               			w =-1;
-		                return 0;
+			if (r > *rking) {
+				radiusTooBig++;
 			}
 
+			if (r < sqrt(yking[0][0])) {
+				w1 = x[0];
+				w = W0 - (r2/yking[0][0])*(W0 - w1);
+			} else {
+				j = 0;
+				do {
+					j++;
+				} while (r > sqrt(yking[j][0]));
+				wj1 = x[j-1];
+				wj = x[j];
+				w = wj1 + (r2-yking[j-1][0])*(wj-wj1)/(yking[j][0]-yking[j-1][0]);
+			}
+			
 			rho_dens[i][1] = densty(w)/den;
 			rho_dens[i][0] = r;
 
@@ -2963,21 +3030,21 @@ int generate_king(int N, double W0, double **star, double *rvir, double *rh, dou
 			 * CHOOSE SPEED *
 			 ****************/
 			
-			if (r < *rking) {
-				if (r < sqrt(yking[0][0])) {
-					w1 = x[0];
-					w = W0 - (r2/yking[0][0])*(W0 - w1);
-				} else {
-					j = 0;
-					do {
-						j++;
-					} while (r > sqrt(yking[j][0]));
-					wj1 = x[j-1];
-					wj = x[j];
-					w = wj1 + (r2-yking[j-1][0])*(wj-wj1)/(yking[j][0]-yking[j-1][0]);
-				}
+			if (r > *rking) {
+				radiusTooBig++;
+			}
+
+			if (r < sqrt(yking[0][0])) {
+				w1 = x[0];
+				w = W0 - (r2/yking[0][0])*(W0 - w1);
 			} else {
-				printf("radius too big\n");
+				j = 0;
+				do {
+					j++;
+				} while (r > sqrt(yking[j][0]));
+				wj1 = x[j-1];
+				wj = x[j];
+				w = wj1 + (r2-yking[j-1][0])*(wj-wj1)/(yking[j][0]-yking[j-1][0]);
 			}
 			
 			rho_dens[i][1] = densty(w)/den;
@@ -2993,6 +3060,10 @@ int generate_king(int N, double W0, double **star, double *rvir, double *rh, dou
 			for (k=4;k<7;k++) star[i+N2][k] *= speed;
 		}
 		
+	}
+
+	if (radiusTooBig > 0) {
+		printf("WARNING: radius (>rking) too big %d times\n", radiusTooBig);
 	}
 
 	double ke = 0.0, vscale, rvir_king = -pow(totmas,2)/(2.0*pot);
@@ -3565,7 +3636,7 @@ double generate_profile (int N, double **star, double Rmax, double Mtot, double 
 					ri = r_array[0];
 				}
 			
-				random[1] = drand48(); 
+				random[1] = drand48();
 				random[2] = drand48();
 			
 				z = (1.0 - 2.0*random[1])*ri;
@@ -3928,8 +3999,8 @@ double sigma_func(double r, double *p) {
 double get_gauss(void){
 	double random[2],p,q;
 	do {
-		random[0] = 2.0*drand48()-1.0; 
-		random[1] = 2.0*drand48()-1.0; 
+		random[0] = 2.0*drand48()-1.0;
+		random[1] = 2.0*drand48()-1.0;
 		q = random[0]*random[0]+random[1]*random[1];
 	} while (q>1.0);
 	
@@ -5817,11 +5888,11 @@ int arraytodouble(char str[], double *array){
 	int i;
 	i=0;
 	char* str_chop = str + 1;
-	pt = strtok (str_chop,", ");
+	pt = strtok (str_chop,", [");
 
 	while (pt != NULL) {
 		array[i] = atof(pt);
-		pt = strtok(NULL, ", ");
+		pt = strtok (NULL, ", [");
 		i++;
 	}
 	return 0;
@@ -5832,10 +5903,10 @@ int multiplearraytodouble(char str[], double **array){
 	int i=0;
 	int j;
 	char char_mom[10][200];
-	pt = strtok(str, ";");
+	pt = strtok(str, "]");
 	while (pt != NULL){
 		strcpy(char_mom[i], pt);
-		pt = strtok (NULL, ";");
+		pt = strtok (NULL, "]");
 		i++;
 	}
 
@@ -6053,13 +6124,13 @@ bool areArrayEqual(double *arr1, double *arr2) {
 
 void determine_new_number_of_stars_from_reference_model(int *N,double *fbin,double *fbin_reference,int *mfunc, double *mlow,double *mup,int numberofpop){
 	if(numberofpop != 2){
-		printf(" INFO The determination of number of object from a reference model has been implemented only for two populations.\nExit\n\n");
+		printf("\nThe determination of number of object from a reference model has been implemented only for two populations.\nExit\n\n");
 		exit(1);
 	}
 	int i;
 	for (i=0;i<numberofpop; i++){
 		if(mfunc[i] != 1){
-			printf(" INFO The determination of number of object from a reference model has been implemented only for Kroupa (2001) IMF.\nExit\n\n");
+			printf("\nThe determination of number of object from a reference model has been implemented only for Kroupa (2001) IMF.\nExit\n\n");
 			exit(1);
 		}
 	}
@@ -6072,7 +6143,7 @@ void determine_new_number_of_stars_from_reference_model(int *N,double *fbin,doub
 		average_mass_reference[i] = determine_average_mass_from_analytical_IMF(mlow[i],mup[i]);
 		Mtotal_reference += N_reference[i] * (1.0 + fbin_reference[i]) * average_mass_reference[i];
 	}
-	printf(" INFO Total mass for the reference model %f [MSun]\n", Mtotal_reference);
+	printf("\nTotal mass for the reference model %f [MSun]\n", Mtotal_reference);
 
 	double average_mass[numberofpop], Mtotal;
 	for (i=0;i<numberofpop; i++) {
@@ -6081,9 +6152,9 @@ void determine_new_number_of_stars_from_reference_model(int *N,double *fbin,doub
 
 	determine_new_number_of_stars(N,N_reference,Mtotal_reference,fbin,fbin_reference,average_mass);
 	for (i=0;i<numberofpop; i++){
-		printf(" INFO The number of object in the population %i has been modified to %i\n", i+1,N[i]);
-		printf(" INFO Initial population fraction for population %i: %f\n", i+1,(double) N_reference[i]/(N_reference[0]+N_reference[1]));
-		printf(" INFO New population fraction for population %i: %f\n", i+1,(double) N[i]/(N[0]+N[1]));
+		printf("\nThe number of object in the population %i has been modified to %i\n", i+1,N[i]);
+		printf("\nInitial population fraction for population %i: %f\n", i+1,(double) N_reference[i]/(N_reference[0]+N_reference[1]));
+		printf("\nNew population fraction for population %i: %f\n", i+1,(double) N[i]/(N[0]+N[1]));
 	}
 }
 
@@ -6101,3 +6172,213 @@ void determine_new_number_of_stars(int *N, int *N_reference, double Mtotal_refer
 	N[1] = (int) ((double)N[0]) * ((double)N_reference[1]) / ((double)N_reference[0]);
 }
 
+void update_epoch_according_to_delta_formation(double **star,double *star_epoches,int N1,int N2,int Nbin2,double *mass_range_delta_formation_pop2,double delta_formation_pop2,double epoch_pop2){
+	int number_of_mass_bins = determine_number_of_mass_bins(mass_range_delta_formation_pop2);
+
+	double time_delta_range = delta_formation_pop2 * epoch_pop2;
+	printf("INFO Time range for second population epoch %f %f\n",epoch_pop2-time_delta_range,epoch_pop2);
+	double time_step = time_delta_range/(number_of_mass_bins - 1);
+	double star_epoch;
+	int j, i_mass_bins;
+	for (j=0;j<Nbin2;j++){
+		double star_mass = max( star[2*j+N1][0], star[2*j+1+N1][0] );
+		for (i_mass_bins=number_of_mass_bins;i_mass_bins>0;--i_mass_bins){
+			if (star_mass >= mass_range_delta_formation_pop2[i_mass_bins-1] && star_mass <= mass_range_delta_formation_pop2[i_mass_bins]) {
+				star_epoch = epoch_pop2 - (number_of_mass_bins- i_mass_bins) * time_step;
+				break;
+			}
+		}
+		star_epoches[2*j+N1] = star_epoch;
+		star_epoches[2*j+1+N1] = star_epoch;
+
+	}
+
+	for (j=Nbin2*2;j<N2;j++) {
+		double star_mass = star[j+N1][0];
+		for (i_mass_bins=number_of_mass_bins;i_mass_bins>0;--i_mass_bins){
+			if (star_mass >= mass_range_delta_formation_pop2[i_mass_bins-1] && star_mass <= mass_range_delta_formation_pop2[i_mass_bins]) {
+				star_epoch = epoch_pop2 - (number_of_mass_bins- i_mass_bins) * time_step;
+				break;
+			}
+		}
+		star_epoches[j+N1] = star_epoch;
+	}
+
+}
+
+int determine_number_of_mass_bins(double *mass_range_delta_formation_pop2){
+	int number_of_mass_bins = 0,i;
+	for (i=0;i<10;i++){
+		if(mass_range_delta_formation_pop2[i] != 0.0) number_of_mass_bins += 1;
+	}
+	return number_of_mass_bins-1;
+}
+
+
+int scale_populations_to_virial_ratio(int N, double **star, int N2, double qvir, double M, int pot_energy_MOCCA){
+	int i,j;
+	double sx = 0.0;
+	double sv = 0.0;
+	if(!pot_energy_MOCCA){
+	//apply scaling to Nbody-units
+		printf("\nRe-scaling of orbits (dt ~ N^2!)\n");
+		double ke = 0.0;
+		double pe = 0.0;
+		double r2;
+#ifdef GPU
+		gpupot(N,star,&pe);
+#ifndef NOOMP
+#pragma omp parallel shared(N, star)  private(i)
+		{
+#pragma omp for reduction(+: ke) schedule(dynamic)
+#endif
+		  for (i=0;i<N;i++) {
+		    ke += (star[i+N2][0]/M)*(pow(star[i+N2][4],2)+pow(star[i+N2][5],2)+pow(star[i+N2][6],2));
+		  }
+#ifndef NOOMP
+		}
+#endif
+        //		printf("PE_GPU %lg ke %lg\n",pe,ke);
+#else
+#ifndef NOOMP	
+#pragma omp parallel shared(N, star)  private(i, j, r2)
+		{
+#pragma omp for reduction(+: pe, ke) schedule(dynamic)
+#endif
+		for (i=0;i<N;i++) {
+			if (i) {
+				for (j=0;j<i-1;j++) {
+					r2 = (star[i+N2][1]-star[j+N2][1])*(star[i+N2][1]-star[j+N2][1]) + (star[i+N2][2]-star[j+N2][2])*(star[i+N2][2]-star[j+N2][2]) +(star[i+N2][3]-star[j+N2][3])*(star[i+N2][3]-star[j+N2][3]) ;
+					pe -=  (star[i+N2][0]/M)*(star[j+N2][0]/M)/sqrt(r2);
+				}
+			}
+			ke += (star[i+N2][0]/M)*(pow(star[i+N2][4],2)+pow(star[i+N2][5],2)+pow(star[i+N2][6],2));
+		}
+#ifndef NOOMP
+		}
+#endif
+        //		printf("PE_HOST %lg ke %lg\n",pe,ke);
+#endif
+		ke *= 0.5;
+		sx = 1.0/(4*(qvir-1)*pe);
+		//rvir = 1.0/sx;
+		sv = sqrt(-qvir/(4*(qvir-1)*ke));
+		for (i=0;i<N;i++) {
+			star[i+N2][1] /= sx;
+			star[i+N2][2] /= sx;
+			star[i+N2][3] /= sx;
+			star[i+N2][4] *= sv;
+			star[i+N2][5] *= sv;
+			star[i+N2][6] *= sv;
+		}
+		//printf ("\nrvir = %.5f\t rh = %.5f\t rtide = %.5f (pc)\n", rvir, Rhtot*rvir, rtide);
+	}
+
+	if (pot_energy_MOCCA){ 
+			double **star_temp_qvir;
+				star_temp_qvir = (double **)calloc(N, sizeof(double *));
+				for (j=0;j<N;j++){
+					star_temp_qvir[j] = (double *)calloc(11, sizeof(double));
+					if (star_temp_qvir[j] == NULL) {
+						printf("\nMemory allocation failed!\n");
+						return 0;
+					}
+				}
+
+			int j_star = 0;
+			for (j=0;j<N;j++) {
+				if(star[j+N2][0] != 0.0){
+					star_temp_qvir[j_star][0] = star[j+N2][0]/M;
+					star_temp_qvir[j_star][1] = star[j+N2][1];
+					star_temp_qvir[j_star][2] = star[j+N2][2];
+					star_temp_qvir[j_star][3] = star[j+N2][3];
+					star_temp_qvir[j_star][4] = 0.0;
+					star_temp_qvir[j_star][5] = 0.0;
+					star_temp_qvir[j_star][6] = 0.0;
+					star_temp_qvir[j_star][7] = 0.0; //radius
+					star_temp_qvir[j_star][8] = 0.0; //u(i)
+					star_temp_qvir[j_star][9] = 0.0; //cumulative mass
+					star_temp_qvir[j_star][10] = j; //star index
+					j_star =  j_star + 1;
+				}
+			}
+			radial_distance_order(star_temp_qvir,j_star);
+
+			printf("\nEnergy calculated supposing spherical symmetry\n");
+
+			double Mtot = 0.0;
+			for (j=0;j<j_star;j++){
+				Mtot = Mtot + star_temp_qvir[j][0];
+				star_temp_qvir[j][9] = Mtot;
+			}
+			//apply scaling to Nbody-units
+			double rx = 0.0;
+			double ux = 0.0;
+			double uy = 0.0;
+			rx = star_temp_qvir[j_star-1][7];
+			ux = -Mtot/rx;
+			star_temp_qvir[j_star-1][8] = ux;
+			for (j=j_star-2;j>-1;j--){
+				Mtot = Mtot - star_temp_qvir[j+1][0];
+				ux = -Mtot/star_temp_qvir[j][7];
+				uy = uy - star_temp_qvir[j+1][0]/rx;
+				rx = star_temp_qvir[j][7];
+				star_temp_qvir[j][8] = ux + uy;
+			}
+			double ke = 0.0;
+			double pe = 0.0;
+			for (j=0;j<j_star;j++) pe = pe - 0.5*star_temp_qvir[j][0]*star_temp_qvir[j][8]; //potential energy for spherical symmetry
+			pe *= -1.0;
+			for (j=0;j<N;j++) {
+				ke += 0.5*(star[j+N2][0]/M)*(pow(star[j+N2][4],2)+pow(star[j+N2][5],2)+pow(star[j+N2][6],2)); //kinetic energy
+			}
+
+			printf("\nRe-scaling of orbits (dt ~ N!)\n");
+			sx = 1.0/(4*(qvir-1)*pe);
+			sv = sqrt(-qvir/(4*(qvir-1)*ke));
+			for (j=0;j<N;j++) {
+				star[j+N2][1] /= sx;
+				star[j+N2][2] /= sx;
+				star[j+N2][3] /= sx;
+				star[j+N2][4] *= sv;
+				star[j+N2][5] *= sv;
+				star[j+N2][6] *= sv;
+			}
+			// checking energy
+			Mtot = 0.0;
+			for (j=0;j<j_star;j++){
+				Mtot = Mtot + star_temp_qvir[j][0];
+				star_temp_qvir[j][9] = Mtot;
+			}
+			//apply scaling to Nbody-units
+			rx = 0.0;
+			ux = 0.0;
+			uy = 0.0;
+			rx = star_temp_qvir[j_star-1][7]/sx;
+			ux = -Mtot/rx;
+			star_temp_qvir[j_star-1][8] = ux;
+			for (j=j_star-2;j>-1;j--){
+				Mtot = Mtot - star_temp_qvir[j+1][0];
+				ux = -Mtot/(star_temp_qvir[j][7]/sx);
+				uy = uy - star_temp_qvir[j+1][0]/rx;
+				rx = star_temp_qvir[j][7]/sx;
+				star_temp_qvir[j][8] = ux + uy;
+			}
+			ke = 0.0;
+			pe = 0.0;
+			for (j=0;j<j_star;j++) pe = pe - 0.5*star_temp_qvir[j][0]*star_temp_qvir[j][8]; //potential energy for spherical symmetry
+			pe *= -1.0;
+			for (j=0;j<N;j++) ke += 0.5*(star[j+N2][0]/M)*(pow(star[j+N2][4],2)+pow(star[j+N2][5],2)+pow(star[j+N2][6],2)); //kinetic energy
+			printf ("\nCheck energies: pe = %.5f\t ke = %.5f\t q = %.5f \n", pe,ke,ke/pe);
+//			printf ("\nrvir = %.5f\t rh = %.5f\t rtide = %.5f (pc)\n", rvir, Rhtot*rvir, rtide);
+
+
+			for (j=0;j<N;j++) {
+				free (star_temp_qvir[j]);
+			}
+			free(star_temp_qvir);
+
+	}
+	printf("\nAfter re-scaling orbits, rescaling factors sx %f, sv %f\n",sx,sv);
+	return 0;	
+}

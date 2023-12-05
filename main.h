@@ -159,29 +159,27 @@ extern struct
           mup[10], alpha_L3[10], beta_L3[10],\
           mu_L3[10], amin[10],\
           amax[10], epoch_pop[10], zini_pop[10],\
-          fracb_reference[10];
-} mclusterarrd_; 
+          fracb_reference[10],qvir_pop[10],\
+          mass_range_delta_formation_pop2[10];
+} mclusterarrd_;
 
 extern struct
 {
    int potential_energy, tf, mclusteron,\
-       seedmc, outputf, check_en, BSE;
+       seedmc, outputf, check_en, BSE, scaling_1pop_only;
 } mclusteri_;
 
 extern struct
 {
-   char mlimimfchar[10000];
-} mlimimfchar_;
+   char alphaimfchar[10000],\
+	  mlimimfchar[10000];
 
-extern struct
-{
-   char alphaimfchar[10000];
-} alphaimfchar_;
+} mclusterchar_;
 extern struct
 {
    double qvir, rbar, rh_mcl,\
           galactocentric_radius,\
-          cluster_velocity;
+          cluster_velocity,delta_formation_pop2,qvir_mcluster;
 } mclusterd_; 
 
 int evolve_stars(int N, double **star, double M, double epoch, double Z, int N2, int nbin);
@@ -255,3 +253,6 @@ bool areArrayEqual(double arr1[], double arr2[]);
 void determine_new_number_of_stars_from_reference_model(int *N,double *fbin,double *fbin_reference,int *mfunc, double *mlow,double *mup,int numberofpop);
 double determine_average_mass_from_analytical_IMF(double mlow,double mup);
 void determine_new_number_of_stars(int *N, int *N_reference, double Mtotal_reference,double *fbin,double *fbin_reference, double *average_mass);
+void update_epoch_according_to_delta_formation(double **star,double *star_epoches,int N1,int N2,int Nbin2,double *mass_range_delta_formation_pop2,double delta_formation_pop2,double epoch_pop2);
+int determine_number_of_mass_bins(double *mass_range_delta_formation_pop2);
+int scale_populations_to_virial_ratio(int N, double **star, int N2, double qvir, double M, int pot_energy_MOCCA);
