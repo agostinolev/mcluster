@@ -160,7 +160,8 @@ extern struct
           mu_L3[10], amin[10],\
           amax[10], epoch_pop[10], zini_pop[10],\
           fracb_reference[10],qvir_pop[10],\
-          mass_range_delta_formation_pop2[10];
+          mass_range_delta_formation_pop2[10],\
+		  eff_scale_radius[10], eff_gamma[10];
 } mclusterarrd_;
 
 extern struct

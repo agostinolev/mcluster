@@ -109,6 +109,14 @@
         stop
       endif
       end do
+
+      key = "Mcluster:eff_scale_radius"
+      call config_getstr(eff_scale_radiuschar, "1.0", key, conf);
+      call char_to_arraydouble(eff_scale_radiuschar, eff_scale_radius);
+
+      key = "Mcluster:eff_gamma"
+      call config_getstr(eff_gammachar, "4.0", key, conf);
+      call char_to_arraydouble(eff_gammachar, eff_gamma);
       
       key = "Mcluster:S"
       call config_getstr(Segchar, "0.0", key, conf);

@@ -68,7 +68,7 @@ void config_validate_(const char conf[10000]) {
 	int i, k, m, secCount, keysCount, found;
 	char* secName;
 	char** keys;
-	const int expectedCount = 39;
+	const int expectedCount = 41;
 	char* expected[expectedCount];
 
 	if (dict == NULL)
@@ -79,6 +79,8 @@ void config_validate_(const char conf[10000]) {
 	expected[2] = "mcluster:fracb_reference";
 	expected[3] = "mcluster:initialmodel";
 	expected[4] = "mcluster:w0";
+	expected[39] = "mcluster:eff_scale_radius";
+	expected[40] = "mcluster:eff_gamma";
 	expected[5] = "mcluster:S";
 	expected[6] = "mcluster:fractal";
 	expected[38] = "mcluster:qvir_pop";

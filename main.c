@@ -41,7 +41,7 @@
  * to include scaling in N-body units assuming spherical symmetry, new     *
  * eigenevolutoin for initial binary proprieties (D. Belloni et al., 2017, *
  * MNRAS, 471, 2812) and multiple stellar population                       *
- * 									   *
+ * 									                                       *
  * Multiple stellar population prosiger: generation of different stellar   *
  * populations separately; solving Jeans equation to obtain velocities for *
  * dynamical equilibrium (acknowledge to J. Hong); COM corrections and     *
@@ -81,8 +81,9 @@ int main (int argv, char **argc) {
     input_();
 	int i;
    	int N[10], profile[10], mfunc[10], pairing[10], adis[10], OBperiods[10], eigen[10];
-	double fbin[10], conc_pop[10], W0[10], S[10], D[10], a[10], Rmax[10], single_mass[10], mlow[10], mup[10], alpha_L3[10], beta_L3[10], mu_L3[10], msort[10], amin[10], amax[10], epoch[10], Z[10];
-	double fbin_reference[10], mass_range_delta_formation_pop2[10], Q_population[10];
+	double fbin[10], conc_pop[10], W0[10], S[10], D[10], a[10], Rmax[10], single_mass[10];
+	double mlow[10], mup[10], alpha_L3[10], beta_L3[10], mu_L3[10], msort[10], amin[10], amax[10], epoch[10], Z[10];
+	double fbin_reference[10], mass_range_delta_formation_pop2[10], Q_population[10], eff_scale_radius[10], eff_gamma[10];
 	for (i=0;i<10;i++) {
 		N[i] = mclusterarri_.npop[i];
 		profile[i] = mclusterarri_.initmodel[i];
@@ -110,6 +111,8 @@ int main (int argv, char **argc) {
 		Z[i] = mclusterarrd_.zini_pop[i];
 		Q_population[i] =  mclusterarrd_.qvir_pop[i];//Initial virial ratio; =0.5 virial equilibrium, <0.5 collapsing, >0.5 expanding
 		mass_range_delta_formation_pop2[i] = mclusterarrd_.mass_range_delta_formation_pop2[i];
+		eff_scale_radius[i] = mclusterarrd_.eff_scale_radius[i];
+		eff_gamma[i] = mclusterarrd_.eff_gamma[i];
 	}
 
 	double Mcl = 0.0;			//Total mass of the cluster, only used when N is set to 0, necessary for usage of maximum stellar mass relation of Weidner & Kroupa (2006)
@@ -693,7 +696,7 @@ int main (int argv, char **argc) {
 			//rvir[i] = Rh[i]/0.76857063065978; //(value provided by L. Subr) 
 			generate_subr(N[i], S[i], star, rtide, rvir, Nsub);
 //			printf ("\nrvir = %.5f\t rtide = %.5f (pc)\n", rvir, rtide);
-//		} else if (profile[i] == 4) {
+		} else if (profile[i] == 4) {
 //			if (gamma[i][1] == 0.0 && gamma[i][2] == 2.0) printf("\nGenerating EFF model with parameters: N = %i\t a = %.1f\t gamma = %.3f\t Rmax = %.1f\t D = %.2f\n",N[i], a[i], gamma[i][0], Rmax[i], D[i]);
 //			else printf("\nGenerating Nuker model with parameters: N = %i\t a = %.1f\t gamma (outer) = %.3f\t gamma (inner) = %.3f\t transition = %.3f\t Rmax = %.1f\t D = %.2f\n",N[i], a[i], gamma[i][0],gamma[i][1],gamma[i][2], Rmax[i], D[i]);
 //			double p[6];
@@ -704,6 +707,14 @@ int main (int argv, char **argc) {
 //			p[5] = gamma[i][2];//transition parameter (2.0 for EFF template)
 //			generate_profile(N[i], star, Rmax[i], M[i], p, &rplum_t[i], D[i], symmetry, Nsub);
 //			printf("\nRh = %.1f pc\n", Rh[i]);
+			printf("\nGenerating EFF model with parameters: N = %i\t scale radius = %.1f\t gamma = %.3f\t Rmax = %.1f\t D = %.2f\n",N[i], eff_scale_radius[i], eff_gamma[i], rtide, D[i]);
+			double p[6];
+			p[1] = 1.0; //rho0, will be scaled according to Rmax and Mtot
+			p[2] = eff_scale_radius[i]; //scale radius
+			p[3] = eff_gamma[i]; //outer power-law slope (>0.5)
+			p[4] = 0.0; //inner power-law slope (0.0 for EFF template)
+			p[5] = 2.0; //transition parameter (2.0 for EFF template)
+			generate_profile(N[i], star, rtide, M[i], p, &eff_scale_radius[i], D[i], symmetry, Nsub);
 		} else if (profile[i] == 0) {
 			printf("\nGenerating fractal distribution with parameters: N = %i\t D = %.2f\n", N[i], D[i]);
 			if(D[i] > 0.0) {

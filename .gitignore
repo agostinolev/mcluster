@@ -8,3 +8,5 @@ document/
 meeting_mirek/
 *.tar.gz
 *.odt
+mcluster.code-workspace
+test
