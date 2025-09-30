@@ -707,14 +707,41 @@ int main (int argv, char **argc) {
 //			p[5] = gamma[i][2];//transition parameter (2.0 for EFF template)
 //			generate_profile(N[i], star, Rmax[i], M[i], p, &rplum_t[i], D[i], symmetry, Nsub);
 //			printf("\nRh = %.1f pc\n", Rh[i]);
-			printf("\nGenerating EFF model with parameters: N = %i\t scale radius = %.1f\t gamma = %.3f\t Rmax = %.1f\t D = %.2f\n",N[i], eff_scale_radius[i], eff_gamma[i], rtide, D[i]);
-			double p[6];
-			p[1] = 1.0; //rho0, will be scaled according to Rmax and Mtot
-			p[2] = eff_scale_radius[i]; //scale radius
-			p[3] = eff_gamma[i]; //outer power-law slope (>0.5)
-			p[4] = 0.0; //inner power-law slope (0.0 for EFF template)
-			p[5] = 2.0; //transition parameter (2.0 for EFF template)
-			generate_profile(N[i], star, rtide, M[i], p, &eff_scale_radius[i], D[i], symmetry, Nsub);
+			
+//			printf("\nGenerating EFF model with parameters: N = %i\t scale radius = %.1f\t gamma = %.3f\t Rmax = %.1f\t D = %.2f\n",N[i], eff_scale_radius[i], eff_gamma[i], rtide, D[i]);
+//			double p[6];
+//			p[1] = 1.0; //rho0, will be scaled according to Rmax and Mtot
+//			p[2] = eff_scale_radius[i]; //scale radius
+//			p[3] = eff_gamma[i]; //outer power-law slope (>0.5)
+//			p[4] = 0.0; //inner power-law slope (0.0 for EFF template)
+//			p[5] = 2.0; //transition parameter (2.0 for EFF template)
+//			generate_profile(N[i], star, rtide, M[i], p, &eff_scale_radius[i], D[i], symmetry, Nsub);
+
+			char elson_command[1000];
+			double r_max_eff =  rtide / eff_scale_radius[i];
+
+			sprintf(elson_command, "python elson_profile.py --N %d --r_max %f --gamma %f", N[i], r_max_eff, eff_gamma[i]);
+			printf("Command %s\n", elson_command);
+			system(elson_command); // call elson_profile
+			FILE *outputEP;
+			outputEP = fopen("outputEP.txt","r");
+			float x_mom, y_mom, z_mom;
+			float vel_x_mom, vel_y_mom, vel_z_mom;
+			char buf[128];
+			if(outputEP == NULL){
+				printf("\noutputEP.txt not found\n");
+				return 0;
+			} else {
+				printf("\noutputEP.txt opened successfully\n");
+				for (j=0;j<Ntot;j++) {
+					fgets(buf, sizeof(buf), outputEP);
+					sscanf(buf, "%e %e %e %e %e %e", &x_mom, &y_mom, &z_mom, &vel_x_mom, &vel_y_mom, &vel_z_mom);
+					star[j][1] = x_mom, star[j][2] = y_mom, star[j][3] = z_mom;
+					star[j][4] = vel_x_mom, star[j][5] = vel_y_mom, star[j][6] = vel_z_mom;
+				}
+			}
+			fclose(outputEP);
+			system("rm outputEP.txt");
 		} else if (profile[i] == 0) {
 			printf("\nGenerating fractal distribution with parameters: N = %i\t D = %.2f\n", N[i], D[i]);
 			if(D[i] > 0.0) {
